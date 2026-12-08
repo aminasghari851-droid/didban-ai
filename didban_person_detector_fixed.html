@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>دیدبان | تشخیص زنده انسان</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d2d;--line:#24364b;--green:#00e59b;--muted:#91a4ba;--text:#eef6ff;--red:#ff647c}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#193553 0%,var(--bg) 58%);color:var(--text);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+main{width:min(920px,100%);margin:auto;padding:20px 14px 34px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 18px}
+.brand{display:flex;align-items:center;gap:11px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#00e59b,#008eac);display:grid;place-items:center;color:#031b1a;font-size:23px;font-weight:bold;box-shadow:0 7px 25px #00e59b30}
+h1{font-size:20px;margin:0 0 4px}.sub{font-size:11px;color:var(--muted)}
+.live{font-size:11px;color:var(--green);border:1px solid #00e59b55;background:#00e59b12;padding:7px 10px;border-radius:30px;white-space:nowrap}
+.camera{position:relative;background:#02070d;border:1px solid var(--line);border-radius:20px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;box-shadow:0 16px 45px #0006}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+canvas{pointer-events:none}
+.placeholder{padding:24px;text-align:center;color:var(--muted);max-width:330px;line-height:1.9}.placeholder .camicon{font-size:42px;margin-bottom:8px}
+.camera-tag{position:absolute;z-index:2;top:11px;right:11px;background:#06131ddd;border:1px solid #ffffff20;border-radius:9px;padding:7px 10px;font-size:11px;color:#d9e9f8}
+.status{position:absolute;z-index:2;bottom:10px;right:10px;left:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#06131ddd;border:1px solid #ffffff20;border-radius:9px;padding:7px 10px;font-size:11px;color:#d9e9f8}
+.controls{display:flex;gap:9px;margin:13px 0 15px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:13px 16px;font-family:inherit;font-weight:bold;font-size:13px;cursor:pointer}
+button:disabled{opacity:.42;cursor:not-allowed}
+.primary{background:var(--green);color:#03251b;flex:1;min-width:145px}.secondary{background:#17283b;color:var(--text);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:linear-gradient(160deg,#142438,#0d1928);border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0}
+.stat .label{font-size:11px;color:var(--muted);margin-bottom:9px}.stat .value{font-size:25px;font-weight:bold;font-variant-numeric:tabular-nums}.unit{font-size:11px;color:var(--muted);margin-right:4px}
+.section{margin-top:16px;background:#0d1928;border:1px solid var(--line);border-radius:16px;padding:15px}
+.section h2{font-size:14px;margin:0 0 12px}
+.info-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff0d;font-size:12px}.info-row:last-child{border:0}.info-row span:last-child{color:#c7d7e8;text-align:left}
+.note{font-size:11px;color:var(--muted);line-height:1.9;margin:13px 2px 0}
+.toast{display:none;margin:0 0 12px;padding:11px 13px;border-radius:11px;background:#39202a;border:1px solid #743548;color:#ffdce3;font-size:12px;line-height:1.8}
+@media(min-width:650px){main{padding-top:30px}.camera{aspect-ratio:16/9}.grid{gap:13px}.stat{padding:17px}}
+@media(max-width:390px){.grid{gap:7px}.stat{padding:11px}.stat .value{font-size:21px}.controls button{padding:12px 11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><div class="logo">◉</div><div><h1>دیدبان</h1><div class="sub">سامانه تشخیص زنده انسان با هوش مصنوعی</div></div></div>
+  <div class="live" id="liveBadge">● آماده‌به‌کار</div>
+</header>
+
+<div class="toast" id="toast" role="status"></div>
+
+<section class="camera" id="cameraBox">
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="overlay"></canvas>
+  <div class="placeholder" id="placeholder">
+    <div class="camicon">📷</div>
+    <strong>تصویر دوربین اینجا نمایش داده می‌شود</strong>
+    <div>برای شروع، دکمه «شروع دوربین» را بزن و اجازه دسترسی دوربین را صادر کن.</div>
+  </div>
+  <div class="camera-tag">AI PERSON DETECTION</div>
+  <div class="status"><span class="pill" id="modelStatus">مدل: بارگذاری نشده</span><span class="pill" id="fpsStatus">۰ FPS</span></div>
+</section>
+
+<div class="controls">
+  <button class="primary" id="startBtn">▶ شروع دوربین</button>
+  <button class="secondary" id="switchBtn" disabled>⇄ تغییر دوربین</button>
+  <button class="secondary" id="stopBtn" disabled>■ توقف</button>
+</div>
+
+<section class="grid" aria-label="آمار تشخیص">
+  <div class="stat"><div class="label">افراد در تصویر</div><div class="value" id="peopleCount">۰</div></div>
+  <div class="stat"><div class="label">میانگین اطمینان</div><div class="value" id="confidence">—<span class="unit">٪</span></div></div>
+  <div class="stat"><div class="label">مدت اجرا</div><div class="value" id="elapsed">۰۰:۰۰</div></div>
+</section>
+
+<section class="section">
+  <h2>وضعیت سامانه</h2>
+  <div class="info-row"><span>نوع پردازش</span><span>روی دستگاه (مرورگر گوشی)</span></div>
+  <div class="info-row"><span>کلاس مورد تشخیص</span><span>انسان (Person)</span></div>
+  <div class="info-row"><span>ذخیره‌سازی تصویر</span><span>انجام نمی‌شود</span></div>
+  <div class="info-row"><span>شناسایی هویت افراد</span><span>پشتیبانی نمی‌شود</span></div>
+</section>
+<p class="note">نکته: این نسخه فقط وجود انسان را در تصویر تشخیص می‌دهد و چهره یا هویت اشخاص را شناسایی نمی‌کند. پردازش تصویر در مرورگر انجام می‌شود و ویدئو به سرور ارسال یا ذخیره نمی‌شود. برای دسترسی دوربین، صفحه باید از طریق HTTPS یا localhost باز شود؛ فایل را مستقیماً از حافظه گوشی باز نکن. این نسخه عکس یا چهره افراد را ذخیره نمی‌کند.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+(() => {
+ const video=document.getElementById('video'), canvas=document.getElementById('overlay'), ctx=canvas.getContext('2d');
+ const startBtn=document.getElementById('startBtn'),stopBtn=document.getElementById('stopBtn'),switchBtn=document.getElementById('switchBtn');
+ const placeholder=document.getElementById('placeholder'),toast=document.getElementById('toast');
+ const peopleEl=document.getElementById('peopleCount'),confidenceEl=document.getElementById('confidence'),elapsedEl=document.getElementById('elapsed');
+ const modelStatus=document.getElementById('modelStatus'),fpsStatus=document.getElementById('fpsStatus'),liveBadge=document.getElementById('liveBadge');
+ let model=null,stream=null,running=false,facing='environment',raf=0,lastDetect=0,lastFrame=0,fps=0,startTime=0,timer=null;
+ const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
+ function message(t){toast.textContent=t;toast.style.display='block'}
+ function clearMessage(){toast.style.display='none'}
+ async function loadModel(){
+   if(model)return model;
+   modelStatus.textContent='مدل: در حال بارگذاری…';
+   if(!window.tf||!window.cocoSsd)throw new Error('کتابخانه هوش مصنوعی بارگذاری نشد. اتصال اینترنت را بررسی کن.');
+   await tf.ready();
+   model=await cocoSsd.load({base:'lite_mobilenet_v2'});
+   modelStatus.textContent='مدل: آماده';
+   return model;
+ }
+ async function start(){
+   clearMessage();
+   if(!window.isSecureContext && location.hostname!=='localhost' && location.hostname!=='127.0.0.1'){
+     message('مرورگر برای امنیت اجازه دوربین نمی‌دهد. سایت باید با آدرس HTTPS باز شود؛ باز کردن مستقیم فایل از حافظه گوشی معمولاً کافی نیست.');
+     return;
+   }
+   if(!navigator.mediaDevices?.getUserMedia){
+     message('این مرورگر دسترسی دوربین را پشتیبانی نمی‌کند. از Chrome به‌روز استفاده کن و صفحه را با HTTPS باز کن.');
+     return;
+   }
+   startBtn.disabled=true;
+   try{
+     // First open the camera so the user sees the live picture even if AI loading is slow.
+     stream=await navigator.mediaDevices.getUserMedia({
+       audio:false,
+       video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}
+     });
+     video.srcObject=stream;
+     await video.play();
+     placeholder.style.display='none';
+     running=true;
+     startTime=Date.now();
+     lastFrame=performance.now();
+     lastDetect=0;
+     fps=0;
+     startBtn.disabled=true;
+     stopBtn.disabled=false;
+     switchBtn.disabled=false;
+     liveBadge.textContent='● دوربین روشن؛ آماده‌سازی هوش مصنوعی';
+     liveBadge.style.color='var(--green)';
+     timer=setInterval(()=>{
+       if(running){
+         let s=Math.floor((Date.now()-startTime)/1000);
+         elapsedEl.textContent=fa(String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'));
+       }
+     },500);
+     // Keep the live camera visible while the model downloads.
+     message('دوربین روشن شد. در حال بارگذاری مدل تشخیص انسان؛ این مرحله به اینترنت نیاز دارد.');
+     try{
+       await loadModel();
+       if(!running)return;
+       clearMessage();
+       liveBadge.textContent='● در حال تشخیص';
+       loop();
+     }catch(modelError){
+       modelStatus.textContent='مدل: خطا در بارگذاری';
+       message('تصویر دوربین باز است، اما مدل هوش مصنوعی بارگذاری نشد. اینترنت را بررسی کن و صفحه را دوباره بارگذاری کن. جزئیات: '+(modelError.message||'خطای شبکه'));
+     }
+   }catch(e){
+     startBtn.disabled=false;
+     if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+     video.srcObject=null;
+     message(
+       e.name==='NotAllowedError'?'دسترسی دوربین رد شده است. در تنظیمات سایتِ مرورگر، مجوز Camera را روی Allow بگذار.':
+       e.name==='NotFoundError'?'دوربینی روی این دستگاه پیدا نشد.':
+       e.name==='NotReadableError'?'دوربین احتمالاً در برنامه دیگری در حال استفاده است. برنامه‌های دیگر را ببند و دوباره امتحان کن.':
+       'خطا در باز کردن دوربین: '+(e.message||'دسترسی ممکن نیست')
+     );
+     modelStatus.textContent=model?'مدل: آماده':'مدل: هنوز بارگذاری نشده';
+   }
+ }
+ async function loop(){
+   if(!running)return;
+   const now=performance.now();
+   if(now-lastFrame>=1000){fps=Math.round(1000/(now-lastFrame));lastFrame=now;fpsStatus.textContent=fa(fps)+' FPS'}
+   if(video.readyState>=2 && now-lastDetect>180){
+     lastDetect=now;
+     try{
+       const predictions=await model.detect(video);
+       const people=predictions.filter(p=>p.class==='person'&&p.score>=0.45);
+       draw(people);
+       peopleEl.textContent=fa(people.length);
+       confidenceEl.innerHTML=(people.length?fa(Math.round(people.reduce((s,p)=>s+p.score,0)/people.length*100)):'—')+'<span class="unit">٪</span>';
+     }catch(e){message('در پردازش تصویر مشکلی پیش آمد: '+e.message);stop();return}
+   }
+   raf=requestAnimationFrame(loop);
+ }
+ function draw(people){
+   const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   ctx.clearRect(0,0,w,h);
+   people.forEach(p=>{
+     const [x,y,bw,bh]=p.bbox;
+     ctx.lineWidth=Math.max(3,w/420);ctx.strokeStyle='#00e59b';ctx.fillStyle='#00e59b';
+     ctx.strokeRect(x,y,bw,bh);
+     const label='PERSON  '+Math.round(p.score*100)+'%';
+     ctx.font=`bold ${Math.max(14,w/55)}px Arial`;
+     const tw=ctx.measureText(label).width,pad=8,lh=Math.max(25,w/38);
+     ctx.fillRect(x,Math.max(0,y-lh),tw+pad*2,lh);
+     ctx.fillStyle='#03251b';ctx.fillText(label,x+pad,Math.max(lh-6,y-7));
+   });
+ }
+ function stop(){
+   running=false;cancelAnimationFrame(raf);if(timer)clearInterval(timer);
+   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+   video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+   peopleEl.textContent='۰';confidenceEl.innerHTML='—<span class="unit">٪</span>';fpsStatus.textContent='۰ FPS';
+   placeholder.style.display='block';startBtn.disabled=false;stopBtn.disabled=true;switchBtn.disabled=true;
+   liveBadge.textContent='● متوقف';liveBadge.style.color='var(--muted)';
+ }
+ async function switchCamera(){
+   if(!running)return;
+   facing=facing==='environment'?'user':'environment';
+   const old=stream;
+   try{
+     const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:facing},width:{ideal:1280},height:{ideal:720}}});
+     stream=next;video.srcObject=next;await video.play();old?.getTracks().forEach(t=>t.stop());
+   }catch(e){facing=facing==='environment'?'user':'environment';message('تغییر دوربین انجام نشد.')}
+ }
+ startBtn.addEventListener('click',start);stopBtn.addEventListener('click',stop);switchBtn.addEventListener('click',switchCamera);
+ window.addEventListener('pagehide',stop);
+})();
+</script>
+</body>
+</html>
